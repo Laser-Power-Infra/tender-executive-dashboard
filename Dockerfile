@@ -12,8 +12,8 @@ RUN corepack enable
 COPY package.json pnpm-lock.yaml ./
 COPY prisma ./prisma
 
-RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
-    pnpm install --frozen-lockfile
+# No cache mount: Railway rejects one without its own service-scoped id.
+RUN pnpm install --frozen-lockfile
 
 # stage 2
 FROM node:${NODE_VERSION} AS stage2
