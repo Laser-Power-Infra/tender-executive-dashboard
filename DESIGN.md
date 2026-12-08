@@ -378,3 +378,45 @@ Long-running work (export, bulk AI analysis) reports progress and, where it can 
 5. Set `v2: true` and the new `href` on the page's entry in `components/v2/shell/nav-items.ts`.
 6. Check light and dark, keyboard-only use, and reduced motion.
 7. If the page needed a new primitive or variant, add it to `components/v2/ui`, to this file and to `components/v2/design/showcase.tsx`.
+
+## v3 (new design)
+
+The redesign from `docs/new_ui_v3/`. It lives beside v2 and changes no v2 page: `app/(v3)/` is its own root layout, so moving between `/v2/...` and `/v3/...` is a document load.
+
+| Path | What |
+|---|---|
+| `app/(v3)/v3.css` | Imports `v2.css`, then gives the same token names v3's values |
+| `app/(v3)/layout.tsx` | Fonts and providers. No theme boot script: v3 is light only |
+| `components/v3/shell/app-shell.tsx` | Navy top bar and the stage tabs. No sidebar |
+| `components/v3/<page>/` | One folder per page, as in v2 |
+| `/v3/design` | Every shared primitive drawn with v3's tokens |
+
+v3 has no primitives of its own. It imports v2's (`components/v2/ui`, `components/v2/data-table`) and they take their look from the tokens, so everything above still applies, with these differences:
+
+- **Colour.** Navy `#1e3a8a` accent on a blue-grey canvas; values in `v3.css`. No dark theme.
+- **Type.** Noto Sans for text, Manrope (`font-display`, and `type-display`, `type-stat`, `type-title`) for headings and figures, Geist Mono for identifiers.
+- **Radius.** Nothing is rounder than `rounded-sm` (4px). The radius scale is capped in `@theme`, so `rounded-lg` and the rest inside v2 primitives resolve to 4px. Write `rounded-sm` in v3 code. Only true circles (avatar, spinner, switch) use `rounded-full`.
+- **Motion.**
+  - `press` goes down in 90ms on pointer-down and comes back on a spring (`--ease-spring`, damping 0.55, response 0.32s).
+  - `ease-move` is for colour changing between two states of one control (`--ease-in-out`, 240ms). It can sit beside `press`.
+  - The stage marker slides between tabs on a `motion` spring (`layoutId`).
+  - A page fades up 6px on arrival (`v3-enter`); opacity only under reduced motion.
+  - Sorting, paging and filtering still do not animate.
+- **Layout.** Top bar, stage tabs (`STAGES` in the shell; a stage without `href` is shown as not built), then the page. A new page is added by creating `app/(v3)/v3/<page>/page.tsx` and giving its stage an `href`.
+- **Data.** A v3 page uses the same slices, thunks and hooks as its v2 counterpart. `/v3/home` is the Tenders table (`useTenders`) with its own eight columns.
+
+### v3 stage pages
+
+A stage that gathers several v2 pages renders them as views of one page with `Sections` (`components/v3/ui/sections.tsx`): a segmented control, one view mounted at a time. Each view is the v2 view component itself, so its table, server-side paging, facet filters and edits are the v2 ones.
+
+| Stage | Views |
+|---|---|
+| 1 Find `/v3/home` | Tenders (`components/v3/home`), AI analysis, Railways |
+| 2 Decide `/v3/decide` | Pre participation, Not participated, Bid / no-bid score (not implemented) |
+| 3 Prepare `/v3/prepare` | Quotation pending, Bid pack (not implemented) |
+| 4 Submitted `/v3/submitted` | Post participation, EMD |
+| 5 Results `/v3/results` | Not implemented |
+| Master data `/v3/master-data` | Supply history, Performance certificates, Document library (not implemented) |
+| Settings `/v3/settings` | Master item list, Links and passwords, SOP, Activity |
+
+A view with no logic behind it is a `NotImplemented` (`components/v3/ui/not-implemented.tsx`): it names what will be there and shows no figures. Never a made-up number.

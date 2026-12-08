@@ -10,7 +10,7 @@ const nextConfig: NextConfig = {
   experimental: {
     authInterrupts: true,
   },
-  allowedDevOrigins: ["192.168.1.200", "192.168.1.229"],
+  allowedDevOrigins: ["192.168.1.200", "192.168.1.229", "192.168.1.123"],
   // The MCP consent page must not load inside another site's frame (clickjacking the Allow button).
   async headers() {
     return [

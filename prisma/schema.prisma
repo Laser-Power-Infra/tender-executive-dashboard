@@ -778,6 +778,8 @@ model TenderMerged {
   referenceNo       String          @unique
   tenderBrief       String?
   deadline          DateTime?
+  /// The deadline the latest extension replaced.
+  previousDeadline  DateTime?
   location          String?
   organization      String?
   documentFees      String?

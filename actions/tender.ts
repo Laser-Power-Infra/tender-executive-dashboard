@@ -17,7 +17,8 @@ import { TENDER_FILE_TYPES } from "@/lib/tender-file-types";
 import { describeTenderFile } from "@/lib/tenderFileDescriptor";
 import { format } from "date-fns";
 import { parseDate } from "@/lib/parse-date";
-import { toISTDateKey } from "@/lib/format-ist";
+import { istDateKeyToDate, toISTDateKey } from "@/lib/format-ist";
+import { deadlineShift } from "@/lib/deadline-shift";
 import { calcDiffDecimal, calcDiffString } from "@/lib/diffCalculator";
 import { parseEmd, parseRupees } from "@/lib/rupees";
 import { TENDER_CATEGORIES, TENDER_SUBCATEGORIES, isValidCategorySelection, type TenderCategory } from "@/lib/tender-categories";
@@ -731,6 +732,28 @@ export async function updateTenderMergedDateField(params: {
     tableName: "TenderMerged",
     recordId: String(params.tenderMergedId),
     details: `Updated ${params.field} to "${params.value}" on tender #${params.tenderMergedId}`,
+  });
+}
+
+/** A manual deadline edit (`yyyy-MM-dd`): saved only when later than the latest date. */
+export async function updateTenderDeadline(params: { tenderMergedId: number; date: string }) {
+  await requireUserAction();
+  const next = istDateKeyToDate(params.date);
+  if (!next) throw new Error("Pick a valid date");
+  const current = await prisma.tenderMerged.findUnique({
+    where: { id: params.tenderMergedId },
+    select: { deadline: true, referenceNo: true },
+  });
+  if (!current) throw new Error("Tender not found");
+  const data = deadlineShift(current.deadline, next);
+  if (!data) throw new Error("New deadline must be later than the current one");
+  await prisma.tenderMerged.update({ where: { id: params.tenderMergedId }, data });
+  logActivity({
+    action: "UPDATE",
+    tableName: "TenderMerged",
+    recordId: String(params.tenderMergedId),
+    referenceNo: current.referenceNo ?? undefined,
+    details: `Extended deadline from "${toISTDateKey(current.deadline) ?? ""}" to "${params.date}" on tender #${params.tenderMergedId}`,
   });
 }
 

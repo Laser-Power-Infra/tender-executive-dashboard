@@ -1,4 +1,5 @@
-import { toISTDateKey } from "@/lib/format-ist";
+import { deadlineShift } from "@/lib/deadline-shift";
+import { istDateKeyToDate, toISTDateKey } from "@/lib/format-ist";
 import type { ReverseAuctionWebhookData } from "@/lib/integrations/n8n";
 import { parseDate } from "@/lib/parse-date";
 import { formatRupees } from "@/lib/rupees";
@@ -10,6 +11,7 @@ import {
   triggerReverseAuctionWebhook,
   updateTenderBeneficiaryBankDetails,
   updateTenderCell,
+  updateTenderDeadlineThunk,
   updateTenderDocketNo,
   updateTenderMergedField,
   updateTenderReason,
@@ -203,6 +205,28 @@ export const NEXT_ACTIONS = [
   { value: "COUNTER_OFFER_NO", label: "Counter offer no" },
   { value: "BID_VALIDITY_NOT_ACCEPTED", label: "Bid validity not accepted" },
 ];
+
+/**
+ * Extends the deadline. Outside FIELD_LIST: editable only in the post
+ * participation table, not the docket sheet.
+ */
+export const DEADLINE_FIELD: FieldDef = {
+  id: "deadline",
+  label: "Deadline",
+  kind: "date",
+  section: "General",
+  save: ({ dispatch }, row, value) => {
+    const shift = deadlineShift(istDateKeyToDate(row.deadline), istDateKeyToDate(value));
+    if (!shift) return Promise.reject(new Error("New deadline must be later than the current one"));
+    return dispatch(
+      updateTenderDeadlineThunk({
+        tenderMergedId: Number(row.id),
+        deadline: value,
+        previousDeadline: toISTDateKey(shift.previousDeadline) ?? undefined,
+      }),
+    ).unwrap();
+  },
+};
 
 const FIELD_LIST: FieldDef[] = [
   {

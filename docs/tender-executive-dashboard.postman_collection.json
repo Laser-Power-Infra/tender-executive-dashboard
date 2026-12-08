@@ -1,0 +1,35 @@
+{
+  "info": {
+    "name": "Tender Executive Dashboard",
+    "description": "POST /api/admin/reset-password resets a user's password to the default. Auth: EXTERNAL_API_KEY as x-api-key header (Authorization: Bearer <key> also accepted). Set the baseUrl and apiKey collection variables before sending.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3125" },
+    { "key": "apiKey", "value": "" },
+    { "key": "email", "value": "user@example.com" }
+  ],
+  "item": [
+    {
+      "name": "Reset password to default",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "x-api-key", "value": "{{apiKey}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/reset-password",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "admin", "reset-password"]
+        },
+        "description": "200: { success: true, email }\n400: { error: \"Invalid JSON body\" } or { error: \"Email is required\" }\n401: { error: \"Unauthorized\" } (missing or wrong key)\n404: { error: \"User not found\" }\n500: { error: <message> }"
+      }
+    }
+  ]
+}

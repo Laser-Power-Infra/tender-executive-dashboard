@@ -39,7 +39,14 @@ import {
   parseTypeTests,
 } from "./cells";
 import { DocketCell } from "./docket-sheet";
-import { FIELDS, NEXT_ACTIONS, fieldValue, type ParticipationScope, type Row } from "./fields";
+import {
+  DEADLINE_FIELD,
+  FIELDS,
+  NEXT_ACTIONS,
+  fieldValue,
+  type ParticipationScope,
+  type Row,
+} from "./fields";
 
 type Column = DataTableColumn<Row>;
 
@@ -277,7 +284,16 @@ export function buildPreParticipationColumns(
       filter: { type: "dateRange", presets: DEADLINE_PRESETS },
       cell: (row) => (
         <div className="flex flex-col items-start gap-1">
-          <DateCell value={row.deadline} />
+          {scope === "postParticipation" ? (
+            <FieldEditor field={DEADLINE_FIELD} row={row} />
+          ) : (
+            <DateCell value={row.deadline} />
+          )}
+          {row.previousDeadline && (
+            <span className="text-xs text-red-600 dark:text-red-400">
+              Extended from <DateCell value={row.previousDeadline} />
+            </span>
+          )}
           {notParticipated && isBeforeTodayIST(row.deadline) && (
             <Badge tone="bad">Deadline over</Badge>
           )}
