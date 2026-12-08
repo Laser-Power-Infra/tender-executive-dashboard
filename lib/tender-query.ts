@@ -83,6 +83,8 @@ export interface TenderQuery {
   fileDateToIso: string | null;
   /** The implicit "hide past deadlines" rule in OptimizedTenderTable. */
   applyDefaultDeadlineFilter: boolean;
+  /** A date window also drops rows with no date, as it already does outside the "tenders" scope. */
+  dropUndated?: boolean;
   /** column_groups rows, so merged columns can be filtered and sorted. */
   mergedGroups: MergedGroup[];
   sort: { column: string; direction: "asc" | "desc" } | null;
@@ -121,6 +123,7 @@ export const TENDER_COLUMNS: ReadonlySet<string> = new Set(
 /** Columns Prisma maps to a real DateTime. Everything else compares as text. */
 const DATETIME_COLUMNS: ReadonlySet<string> = new Set([
   "deadline",
+  "previousDeadline",
   "tenderOpeningDate",
   "reverseAuctionDate",
   "reverseAuctionStartDate",
@@ -906,7 +909,7 @@ export function buildWhereSql(q: TenderQuery, opts: BuildOptions = {}): Prisma.S
 
     // TenderTable drops rows with no date once a window is set; the /tenders
     // table keeps them. Both behaviours are preserved.
-    const dropUndated = q.scope !== "tenders";
+    const dropUndated = q.scope !== "tenders" || !!q.dropUndated;
 
     // deadline's `select` carries a preset token, never a column value.
     let ignoreSelect = false;

@@ -12,6 +12,7 @@ import {
   updateReasonForNotAPM,
   updateTenderMergedStringField,
   updateTenderMergedDateField,
+  updateTenderDeadline,
   updateTenderMergedBooleanField,
   updateBeneficiaryBankDetails,
 } from "@/actions/tender";
@@ -184,6 +185,15 @@ export const updateTenderMergedField = createAsyncThunk(
       diffs = result;
     }
     return { ...params, diffs };
+  },
+);
+
+/** The arg carries the row's new deadline keys so the row patch picks them up. */
+export const updateTenderDeadlineThunk = createAsyncThunk(
+  "tenders/updateDeadline",
+  async (params: { tenderMergedId: number; deadline: string; previousDeadline?: string }) => {
+    await updateTenderDeadline({ tenderMergedId: params.tenderMergedId, date: params.deadline });
+    return params;
   },
 );
 

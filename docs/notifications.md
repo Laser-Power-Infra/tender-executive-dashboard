@@ -1,13 +1,15 @@
 # Tender WhatsApp notifications
 
-WhatsApp messages go through the notification service (`D:\laser\notification-service`):
+WhatsApp messages go through the notification service (`D:\notification-service`):
 the dashboard publishes to the RabbitMQ exchange `notifications` and the service
 delivers through Evolution API, with its own retries and dedup by message `id`.
 
 ## How it works
 
-- A scheduler calls `POST /api/notifications/whatsapp` with the external API key
-  (`requireApiKey`). One call runs every type below.
+- A scheduler (Ofelia) calls `POST /api/notification/<route>` with the external
+  API key (`requireApiKey`, header `x-api-key` or `Authorization: Bearer`). One
+  route per type below; the route is listed in `publicApiPaths` in `proxy.ts` so
+  it needs no session.
 - Code: `lib/whatsapp-notifications.ts` (queries and templates),
   `publishWhatsAppNotification` in `lib/queue/publisher.ts` (envelope
   `{ id, version: 1, notification_platform: "whatsapp", recipient: { to }, text }`).
@@ -34,6 +36,7 @@ column is nullable for accounts made before it existed.
 
 ### 1. Deadline over, not participated
 
+- Route: `/api/notification/whatsapp-deadline-not-participated`
 - Key: `deadline_over_not_participated_notification`
 - Trigger: deadline has passed, `participated = false`, `reason` is non-empty.
 - Message:
@@ -50,6 +53,7 @@ column is nullable for accounts made before it existed.
 
 ### 2. Deadline over, reason not provided
 
+- Route: `/api/notification/whatsapp-deadline-reason-required`
 - Key: `deadline_over_reason_not_provided_notification`
 - Trigger: deadline has passed, `participated` is `false` or `null`, `reason` is
   `null` or empty.
@@ -67,6 +71,7 @@ column is nullable for accounts made before it existed.
 
 ### 3. Catalogue missing (upcoming deadline)
 
+- Route: `/api/notification/whatsapp-catalogue-missing`
 - Key: `deadline_over_catalogue_missing_notification`
 - Trigger: `tenderType = "GEM"`, `participated` is `null`,
   `catalogueDone = "NOT_DECIDED"`, deadline within the next 7 days.

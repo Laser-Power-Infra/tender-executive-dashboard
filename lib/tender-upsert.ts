@@ -11,6 +11,7 @@ import {
 import { sendTenderWebhook } from "@/lib/webhook";
 import { TENDER_FILE_TYPES } from "@/lib/tender-file-types";
 import { format } from "date-fns";
+import { deadlineShift } from "@/lib/deadline-shift";
 import { parseEmd, parseRupees } from "@/lib/rupees";
 import { resolveEpcSubCategory, TENDER_CATEGORIES } from "@/lib/tender-categories";
 
@@ -323,10 +324,7 @@ export async function insertTenderMerged(
         fileId,
       };
 
-      const newDeadline = p.createData.deadline as Date | undefined;
-      if (newDeadline && (!old.deadline || newDeadline.getTime() >= old.deadline.getTime())) {
-        updateData.deadline = newDeadline;
-      }
+      Object.assign(updateData, deadlineShift(old.deadline, p.createData.deadline as Date | undefined));
 
       if (p.createData.app && p.createData.app !== "NOT_DECIDED" && old.app === "NOT_DECIDED") {
         updateData.app = p.createData.app;

@@ -8,6 +8,7 @@ import {
   Columns3,
   FileClock,
   FileText,
+  House,
   KeyRound,
   ListOrdered,
   Merge,
@@ -43,6 +44,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Tenders",
     items: [
+      { href: "/v3/home", label: "New design", icon: House },
       { href: "/v2/tenders", label: "Tenders", icon: FileText, v2: true },
       { href: "/v2/pre-participation", label: "Pre Participation", icon: ClipboardList, v2: true },
       { href: "/v2/post-participation", label: "Post Participation", icon: ClipboardCheck, v2: true },

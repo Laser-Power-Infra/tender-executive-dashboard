@@ -75,6 +75,8 @@ interface EmdState {
   rollback: Record<string, string | null>;
   /** Epoch ms of the last successful fetch, used to decide staleness. */
   lastFetched: number | null;
+  /** The newest fetch; an older one that settles late must not touch the flags. */
+  requestId: string | null;
 }
 
 const initialState: EmdState = {
@@ -85,6 +87,7 @@ const initialState: EmdState = {
   updating: {},
   rollback: {},
   lastFetched: null,
+  requestId: null,
 };
 
 /** How long the fetched list is considered fresh enough to skip a refetch. */
@@ -120,7 +123,9 @@ export const fetchEmdMerged = createAsyncThunk<
     // back to /emd paints immediately instead of refetching behind a spinner.
     condition: (arg, { getState }) => {
       const state = getState().emd;
-      if (state.loading || state.refreshing) return false;
+      // No in-flight guard: a page that unmounts aborts its request, and the
+      // abort settles after the next mount has already asked (React strict
+      // mode does exactly this), so a guard here left the table empty.
       if (arg?.force) return true;
       if (state.data.length === 0 || state.lastFetched === null) return true;
       return Date.now() - state.lastFetched > STALE_AFTER_MS;
@@ -159,22 +164,26 @@ const emdSlice = createSlice({
   reducers: {},
   extraReducers: (builder) => {
     builder
-      .addCase(fetchEmdMerged.pending, (state) => {
+      .addCase(fetchEmdMerged.pending, (state, action) => {
         // Only block the page when there is nothing cached to show.
         if (state.data.length === 0) state.loading = true;
         else state.refreshing = true;
         state.error = null;
+        state.requestId = action.meta.requestId;
       })
       .addCase(fetchEmdMerged.fulfilled, (state, action) => {
+        state.data = action.payload;
+        if (action.meta.requestId !== state.requestId) return;
         state.loading = false;
         state.refreshing = false;
-        state.data = action.payload;
         state.lastFetched = Date.now();
       })
       .addCase(fetchEmdMerged.rejected, (state, action) => {
+        if (action.meta.requestId !== state.requestId) return;
         state.loading = false;
         state.refreshing = false;
-        if (action.payload !== "aborted") {
+        // An abort reaches here with no payload when it wins the race with fetch.
+        if (!action.meta.aborted && action.payload !== "aborted") {
           state.error = action.payload || "Failed to fetch EMD records";
         }
       })
