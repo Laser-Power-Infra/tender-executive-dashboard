@@ -1,3 +1,4 @@
+import { MailDocumentsView } from "@/components/v2/mail-documents/view";
 import { PerformanceCertificatesView } from "@/components/v2/performance-certificates/view";
 import { SupplyHistoryView } from "@/components/v2/supply-history/view";
 import { MasterDataOverview } from "@/components/v3/master-data/overview";
@@ -19,6 +20,7 @@ export default function MasterDataPage() {
           label: "Performance certificates",
           content: <PerformanceCertificatesView />,
         },
+        { id: "mail-documents", label: "Mail documents", content: <MailDocumentsView /> },
       ]}
     />
   );
