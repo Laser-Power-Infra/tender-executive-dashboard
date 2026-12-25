@@ -8,6 +8,7 @@ import { ADMIN_ROLES, requireAdminAction, requireUserAction } from "@/lib/dal";
 import { istDateKeyToDate } from "@/lib/format-ist";
 import { createPresignedUpload, uploadBuffer } from "@/lib/s3";
 import { publishPerformanceCertTask, type PerformanceCertFile } from "@/lib/queue/publisher";
+import { needsFill } from "@/lib/perf-cert-fill";
 
 export const getPerformanceCertificates = withLog(
   async () => {
@@ -218,15 +219,32 @@ const certId = (serial: number) => `PERF-CERT-${String(serial).padStart(4, "0")}
 export const publishPerformanceCertificateJobs = withLog(
   async () => {
     await requireUserAction();
+    // Only certificates in use, not marked duplicate, with at least one blank field are read;
+    // the webhook then fills blanks only, so nothing already entered is touched.
     const certs = await prisma.performanceCertificate.findMany({
-      where: { certificateUrl: { not: null } },
-      select: { serial: true, certificateName: true, certificateUrl: true },
+      where: {
+        certificateUrl: { not: null },
+        duplicateOfId: null,
+        OR: [{ useNotUse: null }, { useNotUse: { not: "NOT_USE" } }],
+      },
+      select: {
+        serial: true,
+        certificateName: true,
+        certificateUrl: true,
+        issueDate: true,
+        signingDate: true,
+        partyReferenceNo: true,
+        partyName: true,
+        utilityOrClient: true,
+        itemSchedule: true,
+      },
       orderBy: { serial: "asc" },
     });
 
     const groups = new Map<string, PerformanceCertFile[]>();
     for (const cert of certs) {
       if (!cert.certificateUrl) continue;
+      if (!needsFill(cert)) continue;
       const id = certId(cert.serial);
       const fileName = cert.certificateName ?? `${id}.pdf`;
       const file: PerformanceCertFile = {

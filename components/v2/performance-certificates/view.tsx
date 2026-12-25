@@ -588,7 +588,7 @@ export function PerformanceCertificatesView() {
               loading={analyzing}
               onClick={analyzeDates}
             >
-              Analyze Certificate
+              Fill blank details (OCR)
             </Button>
             <Button
               variant="primary"

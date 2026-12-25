@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { withLog } from "@/lib/activity-logger";
 import { parseDate } from "@/lib/parse-date";
+import { joinDistinct, normalizeRef, onlyBlank } from "@/lib/perf-cert-fill";
 
 const SUCCESS_EVENT = "performance_cert.completed_success";
 
@@ -70,30 +71,44 @@ async function handleCertEvent(
 
   const certRows = await prisma.performanceCertificate.findMany({
     where: { serial: { in: serials } },
-    select: { id: true, serial: true },
+    select: {
+      id: true,
+      serial: true,
+      issueDate: true,
+      signingDate: true,
+      partyReferenceNo: true,
+      partyName: true,
+      utilityOrClient: true,
+      itemSchedule: true,
+      duplicateOfId: true,
+    },
   });
   const idBySerial = new Map(certRows.map((r) => [r.serial, r.id]));
+  const currentById = new Map(certRows.map((r) => [r.id, r as Record<string, unknown>]));
 
-  // SupplyHistory rows grouped by partyRefNo, so each certificate links its matches.
-  const refs = [
+  // SupplyHistory rows keyed by normalised partyRefNo ("SCM.46/2024-25/2015" == "SCM46/2024-25/2015").
+  const normRefs = [
     ...new Set(
       details
-        .map((d) => d?.party_reference_no?.trim())
+        .map((d) => normalizeRef(d?.party_reference_no))
         .filter((v): v is string => Boolean(v)),
     ),
   ];
-  const supplyRows = refs.length
-    ? await prisma.supplyHistory.findMany({
-        where: { partyRefNo: { in: refs } },
-        select: { id: true, partyRefNo: true },
-      })
+  type SupplyMatch = { id: string; norm: string; itemSchedule: string | null };
+  const supplyRows = normRefs.length
+    ? await prisma.$queryRaw<SupplyMatch[]>`
+        SELECT id,
+               upper(regexp_replace("partyRefNo", '[^A-Za-z0-9]', '', 'g')) AS norm,
+               "itemSchedule"
+        FROM "SupplyHistory"
+        WHERE "partyRefNo" IS NOT NULL
+          AND upper(regexp_replace("partyRefNo", '[^A-Za-z0-9]', '', 'g')) = ANY(${normRefs})`
     : [];
-  const supplyByRef = new Map<string, string[]>();
+  const supplyByRef = new Map<string, SupplyMatch[]>();
   for (const row of supplyRows) {
-    if (!row.partyRefNo) continue;
-    const list = supplyByRef.get(row.partyRefNo) ?? [];
-    list.push(row.id);
-    supplyByRef.set(row.partyRefNo, list);
+    const list = supplyByRef.get(row.norm) ?? [];
+    list.push(row);
+    supplyByRef.set(row.norm, list);
   }
 
   type CertUpdate = {
@@ -128,15 +143,18 @@ async function handleCertEvent(
     if (d.utility_or_client === "UTILITY" || d.utility_or_client === "CLIENT") {
       data.utilityOrClient = d.utility_or_client;
     }
-    const schedules = (d.item_schedules ?? []).map((s) => s?.trim()).filter(Boolean);
-    if (schedules.length) data.itemSchedule = schedules.join(", ");
+    const agentSchedule = joinDistinct(d.item_schedules ?? []);
     const ref = d.party_reference_no?.trim();
-    if (ref) {
-      data.partyReferenceNo = ref;
-      // Same ref but a different (or unverified) party is not this certificate's supply.
-      const ids = d.party_match == null || d.party_match === "same" ? supplyByRef.get(ref) : undefined;
-      if (ids?.length) data.supplyHistoryIds = ids;
-    }
+    // Same ref but a different (or unverified) party is not this certificate's supply.
+    const matches =
+      ref && (d.party_match == null || d.party_match === "same")
+        ? supplyByRef.get(normalizeRef(ref) ?? "")
+        : undefined;
+    if (ref) data.partyReferenceNo = ref;
+    if (matches?.length) data.supplyHistoryIds = matches.map((m) => m.id);
+    // Item Schedule: what the agent read, else the schedules of the matched supply rows.
+    const schedule = agentSchedule ?? joinDistinct((matches ?? []).map((m) => m.itemSchedule));
+    if (schedule) data.itemSchedule = schedule;
   }
 
   for (const d of duplicates) {
@@ -144,14 +162,17 @@ async function handleCertEvent(
     if (!id) continue;
     const originalId = (d.duplicate_of ?? [])
       .map((ref) => idBySerial.get(serialFromCertId(ref) ?? -1))
-      .find((v): v is string => Boolean(v));
-    draft(id).duplicateOfId = originalId ?? null;
+      .find((v): v is string => Boolean(v) && v !== id);
+    // Only a found original is recorded; never clears an existing Duplicate Of.
+    if (originalId) draft(id).duplicateOfId = originalId;
   }
 
   let updated = 0;
   let linked = 0;
   for (const [id, data] of updates) {
-    const { supplyHistoryIds, ...fields } = data;
+    const { supplyHistoryIds, ...proposed } = data;
+    // Fill blanks only — a value already on the certificate is never overwritten.
+    const fields = onlyBlank(currentById.get(id) ?? {}, proposed);
     if (Object.keys(fields).length === 0 && !supplyHistoryIds?.length) continue;
     await prisma.performanceCertificate.update({
       where: { id },
