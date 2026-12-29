@@ -12,7 +12,7 @@ delivers through Evolution API, with its own retries and dedup by message `id`.
   it needs no session.
 - Code: `lib/whatsapp-notifications.ts` (queries and templates),
   `publishWhatsAppNotification` in `lib/queue/publisher.ts` (envelope
-  `{ id, version: 1, notification_platform: "whatsapp", recipient: { to }, text }`).
+  `{ id, version: 1, notification_platform: "whatsapp", type: "whatsapp_text", sender: "reminder_engine", recipient: { to }, text }`).
 - Uses `RABBITMQ_URL`. It must point at the same broker the notifier consumes.
 - Outside `ENVIRONMENT=PROD` it is a dry run: nothing is published or marked, the
   response counts what would have gone out.

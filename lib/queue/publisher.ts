@@ -69,6 +69,8 @@ export async function publishWhatsAppNotification(to: string, text: string): Pro
       id: randomUUID(),
       version: 1,
       notification_platform: "whatsapp",
+      type: "whatsapp_text", // required by the notification service: without it the message is refused
+      sender: "reminder_engine",
       recipient: { to },
       text,
     };
